@@ -1,0 +1,86 @@
+name: Dependency remediation candidate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/dependency-remediation-candidate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, chrome-extension]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: matrix.app == 'chrome-extension'
+        with:
+          bun-version: "1.4.5"
+      - name: Audit and prepare non-breaking npm remediation
+        id: candidate
+        working-directory: apps/${{ matrix.app }}
+        shell: bash
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/remediation"
+          mkdir -p "$report"
+          # Record the audit before touching lockfiles. npm exit 1 denotes findings.
+          baseline=0
+          npm audit --package-lock-only --audit-level=high --json > "$report/before.json" || baseline=$?
+          node -e 'const x=require(process.argv[1]); if(!x.metadata?.vulnerabilities) process.exit(1); console.log("BASELINE",JSON.stringify(x.metadata.vulnerabilities));' "$report/before.json"
+          test "$baseline" -le 1
+          fix_status=0
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=high --json > "$report/fix.json" || fix_status=$?
+          test "$fix_status" -le 1
+          final_status=0
+          npm audit --package-lock-only --audit-level=high --json > "$report/after.json" || final_status=$?
+          node -e 'const x=require(process.argv[1]); if(!x.metadata?.vulnerabilities) process.exit(1); console.log("CANDIDATE",JSON.stringify(x.metadata.vulnerabilities)); console.log("REMAINING",JSON.stringify(Object.entries(x.vulnerabilities || {}).map(([n,v])=>({name:n,severity:v.severity,fixAvailable:v.fixAvailable}))));' "$report/after.json"
+          test "$final_status" -le 1
+          # Bun is the extension's actual installation lock. Migrate the candidate
+          # npm lock in this disposable checkout; never publish or push from CI.
+          if [ "$APP" = chrome-extension ]; then
+            rm bun.lock
+            bun pm migrate
+            test -s bun.lock
+          fi
+          git diff --check
+          git diff --binary -- package.json package-lock.json bun.lock > "$report/candidate.patch"
+          for file in package.json package-lock.json bun.lock; do
+            if [ -f "$file" ]; then
+              printf 'CANDIDATE_BLOB %s %s\n' "$file" "$(git hash-object "$file")"
+            fi
+          done
+          # Public lockfile patch only; bounded log copy for review/recovery.
+          if [ "$(wc -c < "$report/candidate.patch")" -le 180000 ]; then
+            base64 -w 0 "$report/candidate.patch" | fold -w 1800 | sed 's/^/LOCK_PATCH_BASE64 /'
+            printf '\nLOCK_PATCH_END\n'
+          fi
+          echo "audit_status=$final_status" >> "$GITHUB_OUTPUT"
+      - name: Upload audit evidence and candidate patch
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dependency-remediation-${{ matrix.app }}
+          path: ${{ runner.temp }}/remediation/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Enforce high severity audit threshold
+        if: always()
+        env:
+          STATUS: ${{ steps.candidate.outputs.audit_status }}
+        run: test "$STATUS" = 0
