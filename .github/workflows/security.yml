@@ -76,13 +76,7 @@ jobs:
         working-directory: apps/web
         run: |
           npm ci
-          npm audit --audit-level=high
           npm run build
-
-      - name: Audit extension dependencies
-        if: matrix.language == 'javascript-typescript'
-        working-directory: apps/chrome-extension
-        run: npm audit --package-lock-only --audit-level=high
 
       - name: Build extension for analysis
         if: matrix.language == 'javascript-typescript'
@@ -93,3 +87,34 @@ jobs:
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4.37.6
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Audit web dependencies
+        working-directory: apps/web
+        run: npm audit --package-lock-only --audit-level=high
+
+      - name: Audit extension npm lockfile
+        working-directory: apps/chrome-extension
+        run: npm audit --package-lock-only --audit-level=high
+
+      - name: Audit extension Bun lockfile
+        working-directory: apps/chrome-extension
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun audit --audit-level=high
