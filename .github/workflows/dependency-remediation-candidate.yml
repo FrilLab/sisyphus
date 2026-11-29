@@ -44,6 +44,16 @@ jobs:
           npm audit --package-lock-only --audit-level=high --json > "$report/before.json" || baseline=$?
           node -e 'const x=require(process.argv[1]); if(!x.metadata?.vulnerabilities) process.exit(1); console.log("BASELINE",JSON.stringify(x.metadata.vulnerabilities));' "$report/before.json"
           test "$baseline" -le 1
+          # The previous audit-fix-only attempt did not change vulnerable versions.
+          # Lower bounds come from the observed advisory ranges, not fabricated hashes.
+          npm install --package-lock-only --ignore-scripts --save-prod 'axios@^1.19.1' 'zod@^4.6.6'
+          if [ "$APP" = web ]; then
+            npm install --package-lock-only --ignore-scripts --save-dev 'vite@^8.2.3' 'vitest@^4.1.12'
+            npm update --package-lock-only --ignore-scripts follow-redirects source-map-js fast-uri js-yaml undici brace-expansion @humanfs/node minimatch eslint typescript-eslint
+          else
+            npm install --package-lock-only --ignore-scripts --save-dev 'vitest@^4.1.12'
+            npm update --package-lock-only --ignore-scripts vite follow-redirects source-map-js
+          fi
           fix_status=0
           npm audit fix --package-lock-only --ignore-scripts --audit-level=high --json > "$report/fix.json" || fix_status=$?
           test "$fix_status" -le 1
