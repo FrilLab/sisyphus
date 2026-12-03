@@ -7,6 +7,11 @@ updates:
       interval: 'monthly'
     commit-message:
       prefix: 'deps(ci)'
+    open-pull-requests-limit: 1
+    groups:
+      github-actions-routine-updates-1:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: 'gradle'
     directory: '/apps/api'
@@ -14,6 +19,11 @@ updates:
       interval: 'monthly'
     commit-message:
       prefix: 'deps(backend)'
+    open-pull-requests-limit: 2
+    groups:
+      gradle-routine-updates-2:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: 'npm'
     directory: '/apps/web'
@@ -21,6 +31,11 @@ updates:
       interval: 'monthly'
     commit-message:
       prefix: 'deps(web)'
+    open-pull-requests-limit: 2
+    groups:
+      npm-routine-updates-3:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: 'npm'
     directory: '/apps/chrome-extension'
@@ -28,3 +43,8 @@ updates:
       interval: 'monthly'
     commit-message:
       prefix: 'deps(extension)'
+    open-pull-requests-limit: 2
+    groups:
+      npm-routine-updates-4:
+        patterns: ["*"]
+        update-types: [minor, patch]
