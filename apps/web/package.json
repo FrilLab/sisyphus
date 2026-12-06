@@ -49,7 +49,7 @@
     "react-icons": "^5.7.0",
     "react-markdown": "^10.1.0",
     "react-resizable-panels": "^4.12.2",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.7",
     "react-use": "^17.6.1",
     "recharts": "3.9.2",
     "sonner": "^2.0.8",
@@ -75,6 +75,6 @@
     "typescript": "5.9.3",
     "typescript-eslint": "^8.66.0",
     "vite": "^8.2.2",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2"
   }
 }
