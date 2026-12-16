@@ -8,6 +8,14 @@ const api = axios.create({
   withCredentials: true, // 쿠키를 요청에 자동으로 포함시킴 (Refresh Token이 쿠키에 저장돼 있을 때 필요)
 });
 
+let csrfToken: string | null = null;
+let csrfHeaderName = 'X-XSRF-TOKEN';
+
+export const setCsrfToken = (token: string, headerName: string) => {
+  csrfToken = token;
+  csrfHeaderName = headerName;
+};
+
 /**
  * @description InternalAxiosRequestConfig 타입을 확장하여 커스텀 프로퍼티를 추가합니다.
  * `_retry`는 재시도 여부를 판단하기 위한 플래그입니다.
@@ -24,6 +32,16 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`; // 헤더에 Bearer 토큰 삽입
     }
+
+    if (
+      csrfToken &&
+      !['get', 'head', 'options', 'trace'].includes(
+        config.method?.toLowerCase() ?? 'get',
+      )
+    ) {
+      config.headers.set(csrfHeaderName, csrfToken);
+    }
+
     return config;
   },
 );
@@ -74,6 +92,7 @@ api.interceptors.response.use(
 
     // 로그인·회원가입·리프레시 자체 등 ‘토큰 없어도 401이 정상’인 엔드포인트는 바로 reject 해서 onError 로 흘려보낸다
     const skipRefresh =
+      originalRequest.url?.includes('/auth/csrf') ||
       originalRequest.url?.includes('/auth/login') ||
       originalRequest.url?.includes('/auth/signup') ||
       originalRequest.url?.includes('/auth/refresh') ||
@@ -109,12 +128,8 @@ api.interceptors.response.use(
 
       try {
         // 리프레시 엔드포인트로 새로운 액세스 토큰 요청
-        const refreshRes = await axios.post<{ accessToken: string }>(
-          '/api/auth/refresh',
-          null,
-          {
-            withCredentials: true, // 쿠키 포함해서 보냄
-          },
+        const refreshRes = await api.post<{ accessToken: string }>(
+          '/auth/refresh',
         );
 
         const newAccessToken = refreshRes.data.accessToken;

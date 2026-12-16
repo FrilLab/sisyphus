@@ -36,12 +36,20 @@ describe('web authentication security', () => {
   });
 
   it('keeps a bootstrapped access token in memory only', async () => {
-    vi.doMock('axios', () => ({
+    const api = {
+      get: vi.fn().mockResolvedValue({
+        data: { token: 'csrf-token', headerName: 'X-XSRF-TOKEN' },
+      }),
+      post: vi.fn().mockResolvedValue({
+        data: { accessToken: 'memory-token' },
+      }),
+    };
+    const setCsrfToken = vi.fn();
+    vi.doMock('@/services/route', () => ({
       default: {
-        post: vi.fn().mockResolvedValue({
-          data: { accessToken: 'memory-token' },
-        }),
+        ...api,
       },
+      setCsrfToken,
     }));
     const { bootstrapAuthSession } = await import('./auth.session');
     const { useAuthStore } = await import('./auth.store');
@@ -50,16 +58,29 @@ describe('web authentication security', () => {
 
     expect(useAuthStore.getState().accessToken).toBe('memory-token');
     expect(useAuthStore.getState().status).toBe('authenticated');
+    expect(api.get).toHaveBeenCalledWith('/auth/csrf');
+    expect(setCsrfToken).toHaveBeenCalledWith(
+      'csrf-token',
+      'X-XSRF-TOKEN',
+    );
+    expect(api.post).toHaveBeenCalledWith('/auth/refresh');
+    expect(api.get.mock.invocationCallOrder[0]).toBeLessThan(
+      api.post.mock.invocationCallOrder[0],
+    );
     expect(setItem).not.toHaveBeenCalled();
     expect(removeItem).toHaveBeenCalledWith('auth-storage');
     expect(removeItem).toHaveBeenCalledWith('accessToken');
   });
 
   it('clears authentication when session bootstrap fails', async () => {
-    vi.doMock('axios', () => ({
+    vi.doMock('@/services/route', () => ({
       default: {
+        get: vi.fn().mockResolvedValue({
+          data: { token: 'csrf-token', headerName: 'X-XSRF-TOKEN' },
+        }),
         post: vi.fn().mockRejectedValue(new Error('unauthorized')),
       },
+      setCsrfToken: vi.fn(),
     }));
     const { bootstrapAuthSession } = await import('./auth.session');
     const { useAuthStore } = await import('./auth.store');

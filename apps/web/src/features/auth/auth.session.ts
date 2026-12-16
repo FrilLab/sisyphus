@@ -1,4 +1,4 @@
-import axios from 'axios';
+import api, { setCsrfToken } from '@/services/route';
 import {
   clearLegacyAuthStorage,
   useAuthStore,
@@ -31,9 +31,11 @@ export const bootstrapAuthSession = () => {
   }
 
   clearLegacyAuthStorage();
-  bootstrapPromise = axios
-    .post<{ accessToken: string }>('/api/auth/refresh', null, {
-      withCredentials: true,
+  bootstrapPromise = api
+    .get<{ token: string; headerName: string }>('/auth/csrf')
+    .then(({ data: csrf }) => {
+      setCsrfToken(csrf.token, csrf.headerName);
+      return api.post<{ accessToken: string }>('/auth/refresh');
     })
     .then(({ data }) => {
       if (!data.accessToken) {
