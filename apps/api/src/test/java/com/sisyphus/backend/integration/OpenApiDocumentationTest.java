@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sisyphus.backend.BackendApplication;
 import com.sisyphus.backend.support.MockBeans;
-import io.swagger.v3.core.util.Json;
-import io.swagger.v3.oas.models.OpenAPI;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,10 +42,10 @@ class OpenApiDocumentationTest {
                 .getResponse()
                 .getContentAsString();
         JsonNode document = objectMapper.readTree(specification);
-        OpenAPI parsedSpecification = Json.mapper().readValue(specification, OpenAPI.class);
 
         assertThat(document.path("openapi").asText()).startsWith("3.");
-        assertThat(parsedSpecification.getPaths()).isNotEmpty();
+        assertThat(document.path("paths").isObject()).isTrue();
+        assertThat(document.path("paths").size()).isPositive();
         assertThat(document.at("/info/title").asText()).isEqualTo("Sisyphus Academy API");
         assertThat(document.at("/info/version").asText()).isEqualTo("0.0.1");
         assertThat(document.at("/info/license/name").asText()).isEqualTo("Apache License 2.0");
