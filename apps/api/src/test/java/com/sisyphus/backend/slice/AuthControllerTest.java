@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -59,10 +61,30 @@ class AuthControllerTest {
     EmailAuthService emailAuthService;
 
     @Test
+    void csrfEndpointReturnsTokenForBrowserRequests() throws Exception {
+        mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.headerName").isNotEmpty());
+    }
+
+    @Test
+    void rejectsUnsafeRequestsWithoutCsrfToken() throws Exception {
+        mockMvc.perform(post("/api/auth/check")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "user@example.com"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void checkReturnsDuplicateFlag() throws Exception {
         when(authService.check(anyString())).thenReturn(true);
 
-        mockMvc.perform(post("/api/auth/check")
+        mockMvc.perform(post("/api/auth/check").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -75,7 +97,7 @@ class AuthControllerTest {
 
     @Test
     void validationErrorsUseSharedContract() throws Exception {
-        mockMvc.perform(post("/api/auth/check")
+        mockMvc.perform(post("/api/auth/check").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -93,7 +115,7 @@ class AuthControllerTest {
     void refreshBootstrapsSessionFromValidCookie() throws Exception {
         when(authService.refreshAccessToken("valid-refresh")).thenReturn("new-access");
 
-        mockMvc.perform(post("/api/auth/refresh")
+        mockMvc.perform(post("/api/auth/refresh").with(csrf())
                         .cookie(new jakarta.servlet.http.Cookie("refreshToken", "valid-refresh")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("new-access"));
@@ -104,7 +126,7 @@ class AuthControllerTest {
         when(authService.refreshAccessToken(null))
                 .thenThrow(new UnauthorizedException("Refresh token invalid or expired"));
 
-        mockMvc.perform(post("/api/auth/refresh"))
+        mockMvc.perform(post("/api/auth/refresh").with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.fieldErrors").isArray());
@@ -115,7 +137,7 @@ class AuthControllerTest {
         when(authService.refreshAccessToken("invalid-refresh"))
                 .thenThrow(new UnauthorizedException("Refresh token invalid or expired"));
 
-        mockMvc.perform(post("/api/auth/refresh")
+        mockMvc.perform(post("/api/auth/refresh").with(csrf())
                         .cookie(new jakarta.servlet.http.Cookie("refreshToken", "invalid-refresh")))
                 .andExpect(status().isUnauthorized());
     }
@@ -128,7 +150,7 @@ class AuthControllerTest {
                         .maxAge(0)
                         .build());
 
-        mockMvc.perform(post("/api/auth/logout")
+        mockMvc.perform(post("/api/auth/logout").with(csrf())
                         .cookie(new jakarta.servlet.http.Cookie("refreshToken", "valid-refresh")))
                 .andExpect(status().isNoContent())
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")));

@@ -17,13 +17,13 @@ import org.springframework.core.env.Profiles;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -37,7 +37,7 @@ import java.util.Arrays;
  * <ul>
  *     <li>JWT 기반 무상태 인증 (Stateless)</li>
  *     <li>OAuth2 로그인 연동 (Google, Naver, Kakao)</li>
- *     <li>CSRF 비활성화</li>
+ *     <li>CSRF 토큰을 쿠키에 저장하고 검증</li>
  *     <li>세션 비활성화</li>
  *     <li>Swagger, H2 Console 등의 예외 경로 허용</li>
  *     <li>커스텀 로그인 성공/실패 핸들러 및 필터 설정</li>
@@ -87,7 +87,7 @@ public class SecurityConfig {
      *
      * <p>주요 설정:
      * <ul>
-     *     <li>CSRF 비활성화</li>
+     *     <li>CSRF 토큰 검증</li>
      *     <li>세션 Stateless 설정</li>
      *     <li>401 Unauthorized 커스텀 처리</li>
      *     <li>OAuth2 로그인 설정</li>
@@ -99,15 +99,19 @@ public class SecurityConfig {
      * @throws Exception 보안 설정 중 오류 발생 시
      */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, AppProps props) throws Exception {
         boolean isLocalOrDev = env.acceptsProfiles(Profiles.of("local", "dev"));
+        CookieCsrfTokenRepository csrfTokenRepository = new CookieCsrfTokenRepository();
+        csrfTokenRepository.setCookieCustomizer(cookie -> cookie
+                .secure(props.cookie().secure())
+                .sameSite(props.cookie().samesite()));
 
-        // CSRF JWT 헤더 방식이므로 비활성화 (프론트와 API 서버 분리 시 일반적)
-        // 추후 쿠키 인증 방식 도입 시 CSRF 토큰 전략 도입 고려
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-                /* CSRF 비활성화: JWT를 사용할 경우 항상 꺼야 함 */
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(csrfTokenRepository)
+                        // Extension auth uses an explicit PKCE/code exchange flow, not browser cookies.
+                        .ignoringRequestMatchers("/api/auth/extension/**"))
                 /* 세션 정책: 무상태(stateless)로 설정 (JWT 기반 인증) / 세션 저장 안 함 (JWT 기반 무상태 인증) (Spring Security 세션 저장 금지) */
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 /* 경로 권한 설정 */

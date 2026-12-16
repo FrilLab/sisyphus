@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -44,6 +45,7 @@ class NoteLifecycleIntegrationTest {
         UserPrincipal principal = persistPrincipal("lifecycle@example.com");
 
         String id = mockMvc.perform(post("/api/note/create")
+                        .with(csrf())
                         .with(user(principal))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -64,6 +66,7 @@ class NoteLifecycleIntegrationTest {
                 .andExpect(jsonPath("$.subTitle").value("Optional subtitle"));
 
         mockMvc.perform(put("/api/note/update/{id}", id)
+                        .with(csrf())
                         .with(user(principal))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -98,7 +101,7 @@ class NoteLifecycleIntegrationTest {
 
     @Test
     void validationFailureUsesTheSharedErrorContract() throws Exception {
-        mockMvc.perform(post("/api/auth/check")
+        mockMvc.perform(post("/api/auth/check").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Auth", description = "인증/회원가입/토큰(Access/Refresh) 및 이메일 인증 API")
@@ -25,6 +26,15 @@ public class AuthController {
 
     private final AuthService authService;
     private final EmailAuthService emailAuthService;
+
+    @Operation(
+            summary = "Get CSRF token",
+            description = "Returns the CSRF token required for browser requests that change state."
+    )
+    @GetMapping("/csrf")
+    public CsrfToken csrfToken(CsrfToken csrfToken) {
+        return csrfToken;
+    }
 
     @Operation(
             summary = "회원가입",

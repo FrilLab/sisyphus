@@ -43,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -120,6 +121,7 @@ class PublicApiControllerTest {
                 .thenReturn(new TagResponse(4L, "spring"));
 
         mockMvc.perform(put("/api/tag/update")
+                        .with(csrf())
                         .with(user(principal()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -172,7 +174,7 @@ class PublicApiControllerTest {
         when(userService.getUserResponse(7L))
                 .thenReturn(new UserResponse(new User("user@example.com", "Tester", Role.USER)));
 
-        mockMvc.perform(post("/api/user/read").with(user(principal())))
+        mockMvc.perform(post("/api/user/read").with(csrf()).with(user(principal())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("user@example.com"))
                 .andExpect(jsonPath("$.role").value("USER"));
@@ -189,7 +191,7 @@ class PublicApiControllerTest {
         when(imageService.store(any()))
                 .thenReturn(new ImageUploadResponse(12L, "/uploads/sample.png", "sample.png", "png", 3L));
 
-        mockMvc.perform(multipart("/api/image").file(file))
+        mockMvc.perform(multipart("/api/image").file(file).with(csrf()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(12))
                 .andExpect(jsonPath("$.url").value("/uploads/sample.png"));
