@@ -41,6 +41,7 @@
   },
   "overrides": {
     "@vitejs/plugin-react": "5.2.0",
+    "htmlparser2": "^12.0.0",
     "nanoid": "3.3.18",
     "postcss": "8.5.26"
   }
