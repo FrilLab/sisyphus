@@ -45,7 +45,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Run backend quality checks
         run: ./gradlew clean check build
@@ -54,7 +54,7 @@ jobs:
         run: test -s build/reports/jacoco/test/jacocoTestReport.xml
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           files: apps/api/build/reports/jacoco/test/jacocoTestReport.xml
           flags: backend
